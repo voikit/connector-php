@@ -25,7 +25,7 @@ if (!class_exists(VoikitException::class, false) && is_file(__DIR__ . '/VoikitEx
 
 class Connector
 {
-    const SDK_VERSION = '1.2.0';
+    const SDK_VERSION = '1.2.1';
     /** Items in one sync request, ids in one delete request, store events in one request. */
     const SYNC_BATCH_MAX = 200;
     const DELETE_BATCH_MAX = 1000;

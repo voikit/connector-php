@@ -2,6 +2,11 @@
 
 All notable changes to this package. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.2.1 — 2026-12-11
+
+### Fixed
+- support links point to voikit/connector-php
+
 ## 1.2.0 — 2026-12-04
 
 First release on Packagist.
