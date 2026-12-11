@@ -26,8 +26,8 @@
   ],
   "support": {
     "docs": "https://voikit.ai/api/docs",
-    "issues": "https://github.com/voikit/sdk/issues",
-    "source": "https://github.com/voikit/sdk/tree/main/php"
+    "issues": "https://github.com/voikit/connector-php/issues",
+    "source": "https://github.com/voikit/connector-php"
   },
   "require": {
     "php": ">=7.2",
