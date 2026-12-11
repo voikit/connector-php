@@ -1,0 +1,104 @@
+name: Release
+
+# Packagist reads this repository and takes the versions of voikit/connector from its tags, so a tag
+# vX.Y.Z is the release. This workflow checks it: the tag must match SDK_VERSION, and the whole test
+# matrix runs on the tag. Then it writes the GitHub release and tells Packagist to read the tag now
+# (if PACKAGIST_USERNAME and PACKAGIST_TOKEN are set; otherwise Packagist's own GitHub hook does it).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to process again, for example v1.2.1
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - id: plan
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::$TAG is not a version tag (vX.Y.Z)"; exit 1 ;; esac
+          version=${TAG#v}
+          found=$(sed -n "s/.*const SDK_VERSION = '\([^']*\)'.*/\1/p" src/Connector.php)
+          [ "$found" = "$version" ] || { echo "::error::SDK_VERSION in src/Connector.php says $found, the tag is $TAG"; exit 1; }
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          { echo "tag=$TAG"; echo "version=$version"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Tests
+    needs: plan
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.plan.outputs.tag }}
+
+  publish:
+    name: Packagist
+    needs: [plan, test]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Tell Packagist to read the new tag
+        env:
+          PACKAGIST_USERNAME: ${{ secrets.PACKAGIST_USERNAME }}
+          PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ -z "$PACKAGIST_USERNAME" ] || [ -z "$PACKAGIST_TOKEN" ]; then
+            echo "PACKAGIST_USERNAME / PACKAGIST_TOKEN are not set: Packagist's GitHub hook picks the tag up."
+            exit 0
+          fi
+          # the credentials go to curl on standard input, never on a command line
+          printf 'header = "Authorization: Bearer %s:%s"\n' "$PACKAGIST_USERNAME" "$PACKAGIST_TOKEN" \
+            | curl --config - --fail-with-body --silent --show-error --max-time 30 \
+                -X POST -H 'Content-Type: application/json' \
+                'https://packagist.org/api/update-package' \
+                -d "{\"repository\":\"https://github.com/${REPOSITORY}\"}" \
+            || echo "::warning::Packagist did not take the update call; its hook or its regular crawl will pick the tag up."
+
+  github-release:
+    name: GitHub release
+    needs: [plan, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "the release $TAG is already there"; exit 0; fi
+          awk -v v="$VERSION" '/^## / { h = $0; sub(/^## \[?/, "", h); sub(/[] (].*$/, "", h); on = (h == v); next } on { print }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "Release $TAG" > "$RUNNER_TEMP/notes.md"
+          if [ "$PRERELEASE" = "true" ]; then extra=--prerelease; else extra=; fi
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $extra
