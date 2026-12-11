@@ -1,0 +1,62 @@
+{
+  "name": "voikit/connector",
+  "description": "Connect any store, CMS, CRM or in-house system to Voikit: sync products, FAQ and pages into the AI assistant's knowledge, send store events to the CRM, answer live questions securely, and verify Voikit webhooks. A sync worker with a queue and a Laravel bridge included.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": [
+    "voikit",
+    "connector",
+    "sdk",
+    "voice-ai",
+    "ai-agent",
+    "call-center",
+    "chatbot",
+    "knowledge-base",
+    "crm",
+    "webhook",
+    "laravel"
+  ],
+  "homepage": "https://voikit.ai",
+  "authors": [
+    {
+      "name": "Voikit",
+      "email": "dev@voikit.ai",
+      "homepage": "https://voikit.ai"
+    }
+  ],
+  "support": {
+    "docs": "https://voikit.ai/api/docs",
+    "issues": "https://github.com/voikit/sdk/issues",
+    "source": "https://github.com/voikit/sdk/tree/main/php"
+  },
+  "require": {
+    "php": ">=7.2",
+    "ext-curl": "*",
+    "ext-json": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Voikit\\": "src/"
+    }
+  },
+  "suggest": {
+    "ext-pdo": "Voikit\\Store\\PdoStore keeps the worker's state in the shop's database",
+    "illuminate/support": "Voikit\\Laravel\\VoikitServiceProvider (Laravel 6+)"
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Voikit\\Laravel\\VoikitServiceProvider"
+      ]
+    }
+  },
+  "scripts": {
+    "test": [
+      "@php tests/run.php",
+      "@php tests/protocol.php"
+    ]
+  },
+  "config": {
+    "sort-packages": true
+  }
+}
